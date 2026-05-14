@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MESSI MAP · 장소 탐색기</title>
+
+  <!-- 카카오 JavaScript SDK -->
+  <script type="text/javascript"
+    src="//dapi.kakao.com/v2/maps/sdk.js?appkey=7e3a0b498a3bfb7d12f7442a44976472&libraries=services">
+  </script>
+
+  <!-- 구글 폰트: Bebas Neue (스포츠 헤드라인) + Barlow Condensed + Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ══════════════════════════════════════
+       CSS 변수 — 바르셀로나 팔레트
+       가르넷(진한 적색) + 바르사 블루 + 골드 포인트
+    ══════════════════════════════════════ */
+    :root {
+      /* 바르셀로나 클럽 컬러 */
+      --barca-garnet:   #a50044;   /* 가르넷 (진한 적색) */
+      --barca-blue:     #004d98;   /* 바르사 블루 */
+      --barca-gold:     #edbb4b;   /* 골드 포인트 */
+      --barca-gold-lt:  #f7d87a;
+
+      /* 배경 */
+      --bg-root:        #0a0608;   /* 최심부 — 매우 어두운 가르넷 흑 */
+      --bg-panel:       #110b0e;   /* 패널 배경 */
+      --bg-card:        #1a1015;   /* 카드 배경 */
+      --bg-card-hover:  #22131a;   /* 카드 호버 */
+      --bg-card-active: #1e0f19;   /* 카드 선택 */
+
+      /* 텍스트 */
+      --text-primary:   #f5eef2;
+      --text-secondary: #a08898;
+      --text-muted:     #5a3d4a;
+
+      /* 테두리 */
+      --border:         rgba(165,0,68,0.18);
+      --border-gold:    rgba(237,187,75,0.5);
+      --border-focus:   rgba(237,187,75,0.8);
+
+      /* 그림자 */
+      --glow-garnet:    rgba(165,0,68,0.4);
+      --glow-gold:      rgba(237,187,75,0.35);
+      --glow-blue:      rgba(0,77,152,0.5);
+
+      /* 반지름 */
+      --r-sm: 6px;
+      --r-md: 12px;
+      --r-lg: 18px;
+    }
+
+    /* ── 기본 리셋 ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      font-family: 'Barlow Condensed', 'Noto Sans KR', sans-serif;
+      background: var(--bg-root);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ══════════════════════════════════════
+       배경 — 대각선 스트라이프 (바르사 저지 패턴 암시)
+    ══════════════════════════════════════ */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        repeating-linear-gradient(
+          -60deg,
+          rgba(165,0,68,0.03) 0px,
+          rgba(165,0,68,0.03) 18px,
+          transparent 18px,
+          transparent 36px
+        ),
+        repeating-linear-gradient(
+          -60deg,
+          rgba(0,77,152,0.025) 0px,
+          rgba(0,77,152,0.025) 18px,
+          transparent 18px,
+          transparent 36px
+        );
+      pointer-events: none;
+    }
+
+    /* ══════════════════════════════════════
+       헤더
+    ══════════════════════════════════════ */
+    header {
+      height: 62px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px;
+      position: relative; z-index: 100;
+      background: linear-gradient(90deg,
+        #0e0409 0%,
+        #130810 40%,
+        #0c0b14 100%);
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    /* 헤더 — 가르넷-블루 좌우 글로우 */
+    header::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 320px 80px at 8% 50%, rgba(165,0,68,0.22), transparent),
+        radial-gradient(ellipse 280px 80px at 92% 50%, rgba(0,77,152,0.2), transparent);
+      pointer-events: none;
+    }
+
+    /* 헤더 하단 골드 라인 */
+    header::after {
+      content: '';
+      position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg,
+        transparent,
+        var(--barca-garnet) 20%,
+        var(--barca-gold) 50%,
+        var(--barca-blue) 80%,
+        transparent);
+    }
+
+    .header-left {
+      display: flex; align-items: center; gap: 14px;
+      position: relative; z-index: 1;
+    }
+
+    /* 로고 — 방패 모양 배지 */
+    .logo-crest {
+      width: 38px; height: 44px;
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* SVG 방패 아이콘 */
+    .logo-crest svg {
+      width: 100%; height: 100%;
+      filter: drop-shadow(0 2px 8px rgba(165,0,68,0.6));
+    }
+
+    .header-titles { display: flex; flex-direction: column; gap: 1px; }
+
+    .header-main-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 26px;
+      letter-spacing: 3px;
+      line-height: 1;
+      background: linear-gradient(90deg, var(--barca-gold-lt), var(--barca-gold), #c8920a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header-sub-title {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 2.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* 오른쪽 — 등번호 배지 */
+    .jersey-badge {
+      position: relative; z-index: 1;
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    .jersey-number {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 42px;
+      line-height: 1;
+      color: transparent;
+      -webkit-text-stroke: 1.5px rgba(237,187,75,0.3);
+      letter-spacing: -2px;
+      user-select: none;
+    }
+
+    .motto {
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-align: right;
+      line-height: 1.6;
+    }
+
+    /* ══════════════════════════════════════
+       메인 2분할
+    ══════════════════════════════════════ */
+    .container {
+      display: flex; flex: 1; overflow: hidden;
+      position: relative; z-index: 1;
+    }
+
+    /* ══════════════════════════════════════
+       왼쪽 패널
+    ══════════════════════════════════════ */
+    .left-panel {
+      width: 390px; min-width: 320px;
+      background: var(--bg-panel);
+      display: flex; flex-direction: column;
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+
+    /* 왼쪽 패널 상단 글로우 */
+    .left-panel::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 120px;
+      background: radial-gradient(ellipse at 50% 0%, rgba(165,0,68,0.12), transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── 검색 섹션 ── */
+    .search-section {
+      padding: 20px 18px 16px;
+      border-bottom: 1px solid var(--border);
+      position: relative; z-index: 1;
+    }
+
+    /* 섹션 레이블 — 골드 언더라인 스타일 */
+    .search-label {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 18px;
+      letter-spacing: 2px;
+      color: var(--barca-gold);
+      margin-bottom: 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .search-label::before {
+      content: '';
+      display: block; width: 4px; height: 18px;
+      background: linear-gradient(180deg, var(--barca-garnet), var(--barca-blue));
+      border-radius: 2px;
+    }
+
+    /* 검색 입력 래퍼 */
+    .search-wrap { display: flex; gap: 8px; align-items: center; }
+    .search-input-container { flex: 1; position: relative; }
+
+    .search-icon {
+      position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+      font-size: 14px; color: var(--text-muted);
+      pointer-events: none; transition: color 0.2s;
+    }
+
+    #searchInput {
+      width: 100%;
+      padding: 11px 14px 11px 40px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      font-size: 14px; font-family: 'Barlow Condensed', 'Noto Sans KR', sans-serif;
+      font-weight: 500;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s, background 0.2s;
+      letter-spacing: 0.3px;
+    }
+
+    #searchInput::placeholder { color: var(--text-muted); }
+
+    #searchInput:focus {
+      border-color: var(--border-focus);
+      background: #1f1018;
+      box-shadow:
+        0 0 0 3px rgba(237,187,75,0.1),
+        0 0 20px rgba(237,187,75,0.12),
+        inset 0 1px 0 rgba(237,187,75,0.06);
+    }
+
+    .search-input-container:focus-within .search-icon { color: var(--barca-gold); }
+
+    /* 검색 버튼 */
+    #searchBtn {
+      padding: 0 18px; height: 44px;
+      background: linear-gradient(135deg, var(--barca-garnet) 0%, #7a0033 100%);
+      border: 1px solid rgba(165,0,68,0.6);
+      border-radius: var(--r-md);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 16px; letter-spacing: 2px;
+      color: #fff; cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s, filter 0.15s;
+      white-space: nowrap;
+      box-shadow: 0 2px 14px rgba(165,0,68,0.4);
+      flex-shrink: 0;
+      position: relative; overflow: hidden;
+    }
+
+    /* 버튼 광택 */
+    #searchBtn::before {
+      content: '';
+      position: absolute; top: 0; left: -100%; width: 60%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+      transition: left 0.4s;
+    }
+
+    #searchBtn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 22px rgba(165,0,68,0.6), 0 0 12px rgba(237,187,75,0.2);
+      filter: brightness(1.1);
+    }
+
+    #searchBtn:hover::before { left: 150%; }
+    #searchBtn:active { transform: scale(0.96); }
+
+    /* ── 결과 메타 ── */
+    .result-meta {
+      padding: 10px 18px 6px;
+      min-height: 34px;
+      display: flex; align-items: center;
+      position: relative; z-index: 1;
+    }
+
+    .result-count-text {
+      font-size: 12px; font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+    }
+
+    .result-count-text strong {
+      color: var(--barca-gold);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 16px; letter-spacing: 1px;
+    }
+
+    /* ── 결과 리스트 ── */
+    .result-list {
+      flex: 1; overflow-y: auto;
+      padding: 4px 12px 16px;
+      position: relative; z-index: 1;
+    }
+
+    .result-list::-webkit-scrollbar { width: 3px; }
+    .result-list::-webkit-scrollbar-track { background: transparent; }
+    .result-list::-webkit-scrollbar-thumb {
+      background: var(--barca-garnet);
+      border-radius: 2px; opacity: 0.5;
+    }
+
+    /* 빈 상태 */
+    .empty-msg {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      height: 100%; gap: 14px;
+      padding: 48px 24px; text-align: center;
+    }
+
+    .empty-icon-wrap {
+      width: 72px; height: 72px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 30px;
+      position: relative;
+      box-shadow: 0 0 30px rgba(165,0,68,0.1);
+    }
+
+    /* 빈 아이콘 코너 장식 */
+    .empty-icon-wrap::before, .empty-icon-wrap::after {
+      content: '';
+      position: absolute;
+      width: 8px; height: 8px;
+      border-color: var(--barca-gold);
+      border-style: solid;
+      opacity: 0.4;
+    }
+    .empty-icon-wrap::before { top: 4px; left: 4px; border-width: 1px 0 0 1px; }
+    .empty-icon-wrap::after  { bottom: 4px; right: 4px; border-width: 0 1px 1px 0; }
+
+    .empty-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 20px; letter-spacing: 2px;
+      color: var(--text-secondary);
+    }
+
+    .empty-sub { font-size: 13px; color: var(--text-muted); line-height: 1.8; }
+
+    /* ── 장소 카드 ── */
+    .place-item {
+      padding: 13px 14px;
+      border-radius: var(--r-md);
+      cursor: pointer;
+      transition: background 0.18s, transform 0.15s, box-shadow 0.18s, border-color 0.18s;
+      position: relative; margin-bottom: 5px;
+      border: 1px solid transparent;
+      animation: cardIn 0.28s ease both;
+      overflow: hidden;
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateX(-10px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .place-item:nth-child(1)  { animation-delay: 0.02s; }
+    .place-item:nth-child(2)  { animation-delay: 0.05s; }
+    .place-item:nth-child(3)  { animation-delay: 0.08s; }
+    .place-item:nth-child(4)  { animation-delay: 0.11s; }
+    .place-item:nth-child(5)  { animation-delay: 0.14s; }
+    .place-item:nth-child(6)  { animation-delay: 0.17s; }
+    .place-item:nth-child(7)  { animation-delay: 0.20s; }
+    .place-item:nth-child(8)  { animation-delay: 0.23s; }
+    .place-item:nth-child(9)  { animation-delay: 0.26s; }
+    .place-item:nth-child(10) { animation-delay: 0.29s; }
+
+    /* 카드 왼쪽 세로줄 장식 */
+    .place-item::before {
+      content: '';
+      position: absolute; left: 0; top: 15%; height: 70%; width: 2px;
+      background: linear-gradient(180deg, var(--barca-garnet), var(--barca-blue));
+      border-radius: 0 2px 2px 0;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .place-item:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border);
+      transform: translateX(4px);
+    }
+
+    .place-item:hover::before { opacity: 0.6; }
+
+    .place-item.active {
+      background: var(--bg-card-active);
+      border-color: rgba(165,0,68,0.35);
+      box-shadow: 0 0 0 1px rgba(165,0,68,0.1) inset,
+                  0 4px 20px rgba(165,0,68,0.15),
+                  0 0 0 1px rgba(237,187,75,0.06);
+    }
+
+    .place-item.active::before {
+      opacity: 1;
+      background: linear-gradient(180deg, var(--barca-gold), var(--barca-garnet));
+      box-shadow: 0 0 8px var(--glow-gold);
+    }
+
+    /* 카드 배경 미세 패턴 (선택 시) */
+    .place-item.active::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(
+        -55deg,
+        transparent,
+        transparent 12px,
+        rgba(165,0,68,0.025) 12px,
+        rgba(165,0,68,0.025) 13px
+      );
+      pointer-events: none;
+    }
+
+    .place-item-header {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 7px;
+    }
+
+    /* 번호 배지 — 저지 번호 스타일 */
+    .place-num {
+      width: 26px; height: 26px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 14px; letter-spacing: 0.5px;
+      color: var(--text-muted);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .place-item.active .place-num {
+      background: linear-gradient(135deg, var(--barca-garnet), #7a0033);
+      border-color: rgba(165,0,68,0.5);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(165,0,68,0.4);
+    }
+
+    .place-name-text {
+      font-size: 14px; font-weight: 600;
+      color: var(--text-primary); flex: 1; line-height: 1.3;
+    }
+
+    .place-category {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 11px; letter-spacing: 1.5px;
+      color: var(--barca-blue);
+      background: rgba(0,77,152,0.15);
+      border: 1px solid rgba(0,77,152,0.25);
+      border-radius: 4px; padding: 1px 7px; flex-shrink: 0;
+    }
+
+    .place-info { padding-left: 36px; display: flex; flex-direction: column; gap: 3px; }
+
+    .place-address {
+      font-size: 12px; font-weight: 500;
+      color: var(--text-secondary);
+      display: flex; align-items: flex-start; gap: 5px; line-height: 1.4;
+    }
+
+    .addr-icon { color: var(--text-muted); flex-shrink: 0; margin-top: 1px; }
+
+    .place-phone {
+      font-size: 12px; font-weight: 500;
+      color: #5b9bd5;
+      display: flex; align-items: center; gap: 5px;
+    }
+
+    /* ══════════════════════════════════════
+       주변 카페 추천 패널
+    ══════════════════════════════════════ */
+
+    /* 카페 패널 전체 래퍼 — 기본은 숨김, 활성 시 슬라이드업 */
+    .cafe-panel {
+      border-top: 1px solid var(--border);
+      background: #0e0911;
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.45s cubic-bezier(0.4,0,0.2,1), opacity 0.3s;
+      opacity: 0;
+      flex-shrink: 0;
+    }
+
+    .cafe-panel.open {
+      max-height: 260px;
+      opacity: 1;
+    }
+
+    /* 카페 패널 헤더 */
+    .cafe-panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px 6px;
+    }
+
+    .cafe-panel-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 15px; letter-spacing: 2px;
+      color: var(--barca-gold);
+      display: flex; align-items: center; gap: 7px;
+    }
+
+    .cafe-panel-title::before {
+      content: '';
+      display: block; width: 3px; height: 14px;
+      background: linear-gradient(180deg, var(--barca-garnet), var(--barca-blue));
+      border-radius: 2px;
+    }
+
+    /* 기준 장소명 뱃지 */
+    .cafe-origin-badge {
+      font-size: 10px; font-weight: 500;
+      color: var(--text-muted);
+      background: rgba(165,0,68,0.1);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2px 9px;
+      max-width: 160px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* 가로 스크롤 카페 카드 리스트 */
+    .cafe-list {
+      display: flex;
+      gap: 8px;
+      padding: 4px 16px 14px;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    .cafe-list::-webkit-scrollbar { height: 3px; }
+    .cafe-list::-webkit-scrollbar-track { background: transparent; }
+    .cafe-list::-webkit-scrollbar-thumb {
+      background: var(--barca-garnet); border-radius: 2px;
+    }
+
+    /* 개별 카페 카드 */
+    .cafe-card {
+      flex-shrink: 0;
+      width: 150px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: background 0.18s, border-color 0.18s, transform 0.15s, box-shadow 0.18s;
+      animation: cafeCardIn 0.3s ease both;
+      position: relative; overflow: hidden;
+    }
+
+    /* 카페 카드 진입 애니메이션 */
+    @keyframes cafeCardIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.95); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .cafe-card:nth-child(1) { animation-delay: 0.05s; }
+    .cafe-card:nth-child(2) { animation-delay: 0.10s; }
+    .cafe-card:nth-child(3) { animation-delay: 0.15s; }
+    .cafe-card:nth-child(4) { animation-delay: 0.20s; }
+    .cafe-card:nth-child(5) { animation-delay: 0.25s; }
+
+    /* 카페 카드 왼쪽 컬러 라인 */
+    .cafe-card::before {
+      content: '';
+      position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+      background: linear-gradient(180deg, var(--barca-gold), var(--barca-garnet));
+      border-radius: 0 2px 2px 0;
+    }
+
+    .cafe-card:hover {
+      background: var(--bg-card-hover);
+      border-color: rgba(237,187,75,0.3);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4), 0 0 10px rgba(237,187,75,0.1);
+    }
+
+    .cafe-card-icon { font-size: 18px; margin-bottom: 6px; }
+
+    .cafe-card-name {
+      font-size: 12px; font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.3;
+      margin-bottom: 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .cafe-card-dist {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 11px; letter-spacing: 0.8px;
+      color: var(--barca-gold);
+    }
+
+    .cafe-card-addr {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* 카페 로딩 상태 */
+    .cafe-loading {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 16px 14px;
+      color: var(--text-muted);
+      font-size: 12px; letter-spacing: 0.5px;
+    }
+
+    .cafe-spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(237,187,75,0.15);
+      border-top-color: var(--barca-gold);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      flex-shrink: 0;
+    }
+
+    /* ── 페이지네이션 ── */
+    .pagination-wrap {
+      padding: 10px 16px 14px;
+      border-top: 1px solid var(--border);
+      position: relative; z-index: 1;
+    }
+
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 5px; }
+
+    .pagination button {
+      width: 32px; height: 32px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 14px; letter-spacing: 0.5px;
+      cursor: pointer; color: var(--text-muted);
+      transition: all 0.15s;
+    }
+
+    .pagination button:hover {
+      background: rgba(165,0,68,0.15);
+      border-color: rgba(165,0,68,0.4);
+      color: var(--text-primary);
+    }
+
+    .pagination button.current-page {
+      background: linear-gradient(135deg, var(--barca-garnet), #7a0033);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 800;
+      box-shadow: 0 2px 10px rgba(165,0,68,0.45);
+    }
+
+    /* ══════════════════════════════════════
+       오른쪽 패널 (지도)
+    ══════════════════════════════════════ */
+    .right-panel { flex: 1; position: relative; overflow: hidden; }
+
+    #map { width: 100%; height: 100%; }
+
+    /* 지도 위 오버레이 — 그라디언트 탑/바텀 */
+    .map-overlay-top {
+      position: absolute; top: 0; left: 0; right: 0; height: 50px;
+      background: linear-gradient(to bottom, rgba(10,6,8,0.5), transparent);
+      pointer-events: none; z-index: 5;
+    }
+
+    /* 지도 오른쪽 하단 — 바르사 워터마크 */
+    .map-watermark {
+      position: absolute; bottom: 18px; right: 18px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 11px; letter-spacing: 3px;
+      color: rgba(255,255,255,0.25);
+      z-index: 5; pointer-events: none;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+    }
+
+    /* ── 커스텀 말풍선 ── */
+    .map-balloon {
+      background: linear-gradient(135deg, #150b10 0%, #0e0915 100%);
+      border: 1px solid rgba(165,0,68,0.5);
+      border-radius: var(--r-md);
+      box-shadow:
+        0 8px 32px rgba(0,0,0,0.7),
+        0 0 18px rgba(165,0,68,0.35),
+        inset 0 1px 0 rgba(237,187,75,0.1);
+      padding: 9px 16px;
+      font-family: 'Barlow Condensed', 'Noto Sans KR', sans-serif;
+      font-size: 13px; font-weight: 600; letter-spacing: 0.3px;
+      color: var(--text-primary);
+      white-space: nowrap;
+      transform: translateX(-50%) translateY(-118%);
+      position: relative;
+      animation: balloonIn 0.22s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+
+    @keyframes balloonIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(-108%) scale(0.82); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(-118%) scale(1); }
+    }
+
+    /* 말풍선 왼쪽 골드 강조선 */
+    .map-balloon::before {
+      content: '';
+      position: absolute; left: 0; top: 20%; height: 60%; width: 2px;
+      background: linear-gradient(180deg, var(--barca-garnet), var(--barca-blue));
+      border-radius: 0 2px 2px 0;
+    }
+
+    /* 말풍선 꼬리 */
+    .map-balloon::after {
+      content: '';
+      position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 9px solid rgba(165,0,68,0.5);
+    }
+
+    /* ── 로딩 스피너 ── */
+    .spinner-wrap {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      height: 100%; gap: 16px;
+    }
+
+    /* 바르사 컬러 이중 링 스피너 */
+    .spinner {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: 3px solid rgba(165,0,68,0.15);
+      border-top-color: var(--barca-garnet);
+      border-right-color: var(--barca-blue);
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .spinner-label {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 16px; letter-spacing: 3px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ 헤더 ══ -->
+<header>
+  <div class="header-left">
+    <!-- 바르셀로나 방패 SVG 로고 -->
+    <div class="logo-crest">
+      <svg viewBox="0 0 60 70" xmlns="http://www.w3.org/2000/svg">
+        <!-- 방패 외형 -->
+        <path d="M30 2 L56 12 L56 42 Q56 60 30 68 Q4 60 4 42 L4 12 Z"
+              fill="#0a0608" stroke="rgba(237,187,75,0.6)" stroke-width="1.5"/>
+        <!-- 가르넷 스트라이프 (왼쪽) -->
+        <path d="M30 3 L30 67 Q16 62 8 52 L8 15 Z" fill="rgba(165,0,68,0.55)"/>
+        <!-- 블루 스트라이프 (오른쪽) -->
+        <path d="M30 3 L52 13 L52 43 Q48 57 30 67 Z" fill="rgba(0,77,152,0.4)"/>
+        <!-- 중앙 골드 십자 -->
+        <rect x="27" y="18" width="6" height="24" fill="rgba(237,187,75,0.7)" rx="1"/>
+        <rect x="18" y="27" width="24" height="6" fill="rgba(237,187,75,0.7)" rx="1"/>
+        <!-- 방패 테두리 광택 -->
+        <path d="M30 4 L54 13 L54 42 Q54 59 30 67"
+              fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      </svg>
+    </div>
+
+    <div class="header-titles">
+      <div class="header-main-title">MESSI MAP</div>
+      <div class="header-sub-title">Més que un cercador · 장소 탐색기</div>
+    </div>
+  </div>
+
+  <!-- 오른쪽 — 메시 등번호 장식 -->
+  <div class="jersey-badge">
+    <div class="motto">GOAT<br>10</div>
+    <div class="jersey-number">10</div>
+  </div>
+</header>
+
+<!-- ══ 메인 2분할 ══ -->
+<div class="container">
+
+  <!-- 왼쪽 패널 -->
+  <div class="left-panel">
+
+    <!-- 검색 영역 -->
+    <div class="search-section">
+      <div class="search-label">장소 탐색</div>
+      <div class="search-wrap">
+        <div class="search-input-container">
+          <input type="text" id="searchInput"
+            placeholder="카페, 편의점, 학교 이름..."
+            autocomplete="off" />
+          <span class="search-icon">⚽</span>
+        </div>
+        <button id="searchBtn">BUSCAR</button>
+      </div>
+    </div>
+
+    <!-- 결과 개수 -->
+    <div class="result-meta">
+      <div class="result-count-text" id="resultCount"></div>
+    </div>
+
+    <!-- 결과 리스트 -->
+    <div class="result-list" id="resultList">
+      <div class="empty-msg">
+        <div class="empty-icon-wrap">⚽</div>
+        <div class="empty-title">FIND YOUR PLACE</div>
+        <div class="empty-sub">검색어를 입력하고 탐색을 시작하세요<br>지도에 결과가 펼쳐집니다</div>
+      </div>
+    </div>
+
+    <!-- 주변 카페 추천 패널 (장소 클릭 시 슬라이드업) -->
+    <div class="cafe-panel" id="cafePanel">
+      <div class="cafe-panel-header">
+        <div class="cafe-panel-title">&#9749; 주변 카페 추천</div>
+        <div class="cafe-origin-badge" id="cafeOriginBadge"></div>
+      </div>
+      <div id="cafeContent"></div>
+    </div>
+
+    <!-- 페이지네이션 -->
+    <div class="pagination-wrap">
+      <div class="pagination" id="pagination"></div>
+    </div>
+
+  </div>
+
+  <!-- 오른쪽: 지도 -->
+  <div class="right-panel">
+    <div class="map-overlay-top"></div>
+    <div class="map-watermark">VISCA EL BARÇA</div>
+    <div id="map"></div>
+  </div>
+
+</div>
+
+<script>
+  /* ════════════════════════════════════════
+   * 1. 지도 초기화
+   *    학교 위치 (위도 37.66, 경도 126.83) 중심, 레벨 5
+   * ════════════════════════════════════════ */
+  const schoolPosition = new kakao.maps.LatLng(37.66, 126.83); // 학교 좌표
+
+  const map = new kakao.maps.Map(document.getElementById('map'), {
+    center: schoolPosition, // 지도 중심 좌표
+    level: 5                // 확대 레벨
+  });
+
+  // 장소 검색 서비스 객체
+  const placeService = new kakao.maps.services.Places();
+
+  /* ════════════════════════════════════════
+   * 2. 전역 변수
+   * ════════════════════════════════════════ */
+  let markerList      = [];   // 지도 마커 배열 (검색 결과)
+  let cafeMarkerList  = [];   // 지도 마커 배열 (주변 카페)
+  let currentOverlay  = null; // 현재 열린 말풍선
+  let currentKeyword  = '';   // 마지막 검색어
+  let placeDataList   = [];   // 검색 결과 데이터
+
+  /* ════════════════════════════════════════
+   * 3. 마커 전체 제거
+   * ════════════════════════════════════════ */
+  function clearMarkers() {
+    markerList.forEach(m => m.setMap(null));
+    markerList = [];
+  }
+
+  /* ════════════════════════════════════════
+   * 3-1. 카페 마커만 제거
+   * ════════════════════════════════════════ */
+  function clearCafeMarkers() {
+    cafeMarkerList.forEach(m => m.setMap(null));
+    cafeMarkerList = [];
+  }
+
+  /* ════════════════════════════════════════
+   * 4. 말풍선 오버레이 닫기
+   * ════════════════════════════════════════ */
+  function closeOverlay() {
+    if (currentOverlay) { currentOverlay.setMap(null); currentOverlay = null; }
+  }
+
+  /* ════════════════════════════════════════
+   * 5. 검색 실행 함수
+   * ════════════════════════════════════════ */
+  function searchPlaces(keyword, page) {
+    if (!keyword.trim()) { alert('검색어를 입력해주세요!'); return; }
+    currentKeyword = keyword;
+    page = page || 1;
+
+    // 로딩 표시
+    document.getElementById('resultList').innerHTML = `
+      <div class="spinner-wrap">
+        <div class="spinner"></div>
+        <div class="spinner-label">SEARCHING...</div>
+      </div>`;
+    document.getElementById('resultCount').innerHTML = '';
+
+    // 카카오 장소 검색 API 호출
+    placeService.keywordSearch(keyword, handleSearchResult, { page, size: 10 });
+  }
+
+  /* ════════════════════════════════════════
+   * 6. 검색 결과 콜백 함수
+   * ════════════════════════════════════════ */
+  function handleSearchResult(data, status, pagination) {
+    clearMarkers();
+    clearCafeMarkers(); // 카페 마커도 초기화
+    closeOverlay();
+
+    // 카페 추천 패널 닫기
+    document.getElementById('cafePanel').classList.remove('open');
+    document.getElementById('cafeContent').innerHTML = '';
+
+    if (status === kakao.maps.services.Status.OK) {
+      placeDataList = data;
+      renderResultList(data);
+      renderMarkers(data);
+      adjustMapBounds(data);
+      renderPagination(pagination);
+      document.getElementById('resultCount').innerHTML =
+        `총 <strong>${pagination.totalCount.toLocaleString()}</strong>개 결과`;
+
+    } else if (status === kakao.maps.services.Status.ZERO_RESULT) {
+      document.getElementById('resultList').innerHTML = `
+        <div class="empty-msg">
+          <div class="empty-icon-wrap">😔</div>
+          <div class="empty-title">NO RESULTS</div>
+          <div class="empty-sub">'${currentKeyword}' 결과가 없어요<br>다른 키워드로 시도해보세요</div>
+        </div>`;
+      document.getElementById('resultCount').innerHTML = '';
+      document.getElementById('pagination').innerHTML = '';
+
+    } else {
+      document.getElementById('resultList').innerHTML = `
+        <div class="empty-msg">
+          <div class="empty-icon-wrap">⚠️</div>
+          <div class="empty-title">ERROR</div>
+          <div class="empty-sub">잠시 후 다시 시도해주세요</div>
+        </div>`;
+    }
+  }
+
+  /* ════════════════════════════════════════
+   * 7. 결과 카드 리스트 렌더링
+   * ════════════════════════════════════════ */
+  function renderResultList(places) {
+    const resultList = document.getElementById('resultList');
+    resultList.innerHTML = '';
+
+    places.forEach(function(place, index) {
+      const item = document.createElement('div');
+      item.className = 'place-item';
+      item.dataset.index = index;
+
+      // 도로명 주소 우선, 없으면 지번 주소 사용
+      const address = place.road_address_name || place.address_name || '주소 정보 없음';
+
+      item.innerHTML = `
+        <div class="place-item-header">
+          <span class="place-num">${index + 1}</span>
+          <span class="place-name-text">${place.place_name}</span>
+          ${place.category_group_name
+            ? `<span class="place-category">${place.category_group_name}</span>`
+            : ''}
+        </div>
+        <div class="place-info">
+          <div class="place-address">
+            <span class="addr-icon">📍</span>
+            <span>${address}</span>
+          </div>
+          ${place.phone ? `<div class="place-phone">📞 ${place.phone}</div>` : ''}
+        </div>`;
+
+      // 카드 클릭 시 장소 선택
+      item.addEventListener('click', () => selectPlace(index));
+      resultList.appendChild(item);
+    });
+  }
+
+  /* ════════════════════════════════════════
+   * 8. 지도 마커 표시
+   * ════════════════════════════════════════ */
+  function renderMarkers(places) {
+    places.forEach(function(place, index) {
+      const position = new kakao.maps.LatLng(place.y, place.x);
+      const marker   = new kakao.maps.Marker({ position });
+      marker.setMap(map); // 지도에 마커 표시
+      markerList.push(marker);
+
+      // 마커 클릭 시 장소 선택
+      kakao.maps.event.addListener(marker, 'click', () => selectPlace(index));
+    });
+  }
+
+  /* ════════════════════════════════════════
+   * 9. 장소 선택 처리
+   *    카드 강조 + 지도 이동 + 말풍선 + 주변 카페 검색
+   * ════════════════════════════════════════ */
+  function selectPlace(index) {
+    // 기존 선택 해제
+    document.querySelectorAll('.place-item').forEach(el => el.classList.remove('active'));
+
+    // 선택된 카드 강조 & 스크롤
+    const activeCard = document.querySelector(`.place-item[data-index="${index}"]`);
+    if (activeCard) {
+      activeCard.classList.add('active');
+      activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    closeOverlay(); // 기존 말풍선 닫기
+
+    // 지도 이동
+    const marker   = markerList[index];
+    const position = marker.getPosition();
+    map.panTo(position);
+
+    // 커스텀 말풍선 생성
+    const balloonEl = document.createElement('div');
+    balloonEl.className   = 'map-balloon';
+    balloonEl.textContent = placeDataList[index]?.place_name || '';
+
+    const overlay = new kakao.maps.CustomOverlay({ position, content: balloonEl, yAnchor: 1.4 });
+    overlay.setMap(map);
+    currentOverlay = overlay;
+
+    // 선택한 장소 주변의 카페 검색 시작
+    searchNearbyCafes(placeDataList[index]);
+  }
+
+  /* ════════════════════════════════════════
+   * 9-1. 선택한 장소 주변 카페 검색 함수
+   *      카카오 Places API의 카테고리 검색 사용
+   *      (CE7 = 카페 카테고리 코드)
+   * ════════════════════════════════════════ */
+  function searchNearbyCafes(selectedPlace) {
+    const cafePanel     = document.getElementById('cafePanel');
+    const cafeContent   = document.getElementById('cafeContent');
+    const originBadge   = document.getElementById('cafeOriginBadge');
+
+    // 기준 장소명 뱃지 업데이트
+    originBadge.textContent = selectedPlace.place_name + ' 근처';
+
+    // 패널 열기 + 로딩 표시
+    cafePanel.classList.add('open');
+    cafeContent.innerHTML = `
+      <div class="cafe-loading">
+        <div class="cafe-spinner"></div>
+        주변 카페를 찾는 중...
+      </div>`;
+
+    // 기존 카페 마커 제거
+    clearCafeMarkers();
+
+    // 선택 장소의 위도/경도
+    const centerPosition = new kakao.maps.LatLng(selectedPlace.y, selectedPlace.x);
+
+    // 카카오 Places API — 카테고리 검색 (CE7: 카페)
+    // 선택 장소로부터 반경 500m 이내 카페 최대 5개
+    placeService.categorySearch('CE7', handleCafeResult, {
+      location: centerPosition, // 기준 좌표
+      radius:   500,            // 검색 반경 (미터)
+      size:     5               // 최대 결과 수
+    });
+  }
+
+  /* ════════════════════════════════════════
+   * 9-2. 주변 카페 검색 결과 콜백
+   * ════════════════════════════════════════ */
+  function handleCafeResult(data, status) {
+    const cafeContent = document.getElementById('cafeContent');
+
+    if (status === kakao.maps.services.Status.OK && data.length > 0) {
+      renderCafeCards(data);
+      renderCafeMarkers(data);
+    } else {
+      // 근처에 카페가 없는 경우
+      cafeContent.innerHTML = `
+        <div class="cafe-loading" style="color: var(--text-muted);">
+          😔 500m 내 카페가 없어요
+        </div>`;
+    }
+  }
+
+  /* ════════════════════════════════════════
+   * 9-3. 카페 카드 렌더링 (가로 스크롤)
+   * ════════════════════════════════════════ */
+  function renderCafeCards(cafes) {
+    const cafeContent = document.getElementById('cafeContent');
+    cafeContent.innerHTML = '';
+
+    // 가로 스크롤 리스트 생성
+    const list = document.createElement('div');
+    list.className = 'cafe-list';
+
+    cafes.forEach(function(cafe, index) {
+      const card = document.createElement('div');
+      card.className = 'cafe-card';
+
+      // 거리 표시 (distance 필드 — 미터 단위)
+      const distText = cafe.distance
+        ? (cafe.distance >= 1000
+            ? (cafe.distance / 1000).toFixed(1) + 'km'  // 1km 이상이면 km 단위
+            : cafe.distance + 'm')                        // 미만이면 m 단위
+        : '';
+
+      // 도로명 주소 우선
+      const addr = cafe.road_address_name || cafe.address_name || '';
+      // 주소에서 마지막 건물/번지 부분만 짧게 표시
+      const shortAddr = addr.split(' ').slice(-2).join(' ');
+
+      card.innerHTML = `
+        <div class="cafe-card-icon">☕</div>
+        <div class="cafe-card-name">${cafe.place_name}</div>
+        ${distText ? `<div class="cafe-card-dist">${distText} 거리</div>` : ''}
+        <div class="cafe-card-addr">${shortAddr}</div>`;
+
+      // 카페 카드 클릭 → 지도 이동 + 말풍선
+      card.addEventListener('click', function() {
+        const pos = new kakao.maps.LatLng(cafe.y, cafe.x);
+        map.panTo(pos);
+        closeOverlay();
+
+        const balloonEl = document.createElement('div');
+        balloonEl.className   = 'map-balloon';
+        balloonEl.textContent = cafe.place_name;
+        const ov = new kakao.maps.CustomOverlay({ position: pos, content: balloonEl, yAnchor: 1.4 });
+        ov.setMap(map);
+        currentOverlay = ov;
+      });
+
+      list.appendChild(card);
+    });
+
+    cafeContent.appendChild(list);
+  }
+
+  /* ════════════════════════════════════════
+   * 9-4. 카페 마커를 지도에 표시
+   *      커피컵 이미지로 일반 마커와 구분
+   * ════════════════════════════════════════ */
+  function renderCafeMarkers(cafes) {
+    // 카페 마커용 커스텀 이미지 (카카오 기본 마커보다 작게)
+    const cafeImgSrc  = 'https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/markerStar.png';
+    const cafeImgSize = new kakao.maps.Size(24, 35);
+    const cafeImg     = new kakao.maps.MarkerImage(cafeImgSrc, cafeImgSize);
+
+    cafes.forEach(function(cafe) {
+      const position = new kakao.maps.LatLng(cafe.y, cafe.x);
+      const marker   = new kakao.maps.Marker({
+        position,
+        image: cafeImg  // 별 모양 마커로 카페 표시
+      });
+      marker.setMap(map);
+      cafeMarkerList.push(marker);
+
+      // 카페 마커 클릭 시 말풍선
+      kakao.maps.event.addListener(marker, 'click', function() {
+        closeOverlay();
+        const balloonEl = document.createElement('div');
+        balloonEl.className   = 'map-balloon';
+        balloonEl.textContent = cafe.place_name;
+        const ov = new kakao.maps.CustomOverlay({ position, content: balloonEl, yAnchor: 1.4 });
+        ov.setMap(map);
+        currentOverlay = ov;
+      });
+    });
+  }
+
+  /* ════════════════════════════════════════
+   * 10. 모든 마커가 보이도록 지도 범위 조정
+   * ════════════════════════════════════════ */
+  function adjustMapBounds(places) {
+    const bounds = new kakao.maps.LatLngBounds();
+    places.forEach(p => bounds.extend(new kakao.maps.LatLng(p.y, p.x)));
+    map.setBounds(bounds);
+  }
+
+  /* ════════════════════════════════════════
+   * 11. 페이지네이션 렌더링
+   * ════════════════════════════════════════ */
+  function renderPagination(pagination) {
+    const paginationEl = document.getElementById('pagination');
+    paginationEl.innerHTML = '';
+    if (pagination.last <= 1) return; // 페이지 1개면 숨김
+
+    for (let i = 1; i <= pagination.last; i++) {
+      const btn = document.createElement('button');
+      btn.textContent = i;
+      if (i === pagination.current) btn.classList.add('current-page');
+
+      // 클로저로 페이지 번호 고정
+      btn.addEventListener('click', (function(num) {
+        return () => searchPlaces(currentKeyword, num);
+      })(i));
+
+      paginationEl.appendChild(btn);
+    }
+  }
+
+  /* ════════════════════════════════════════
+   * 12. 이벤트 리스너 등록
+   * ════════════════════════════════════════ */
+
+  // 검색 버튼 클릭
+  document.getElementById('searchBtn').addEventListener('click', () => {
+    searchPlaces(document.getElementById('searchInput').value, 1);
+  });
+
+  // 엔터 키로 검색
+  document.getElementById('searchInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') searchPlaces(this.value, 1);
+  });
+
+  // 지도 클릭 시 말풍선 & 선택 해제
+  kakao.maps.event.addListener(map, 'click', function() {
+    closeOverlay();
+    document.querySelectorAll('.place-item').forEach(el => el.classList.remove('active'));
+  });
+</script>
+</body>
+</html>
